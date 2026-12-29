@@ -4,7 +4,7 @@
 
 Please report security issues privately, not in a public issue: use GitHub's
 "Report a vulnerability" button on this repository's Security tab, or contact
-<your contact address>.
+Report vulnerabilities privately via this repository's Security → Security and quality tap. Please don't open a public issue.
 
 ## What carries security weight here
 

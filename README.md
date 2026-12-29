@@ -40,20 +40,67 @@ No wheels or model files are committed. The fp16 model is 164 MB, over GitHub's 
 
 Every step is explained, with the reasoning, below.
 
-## Verify this repo
+### Verify this repo
 
-Commits and release tags are signed with an SSH key held on a YubiKey. To check:
+Every commit and the `v1.0` tag are signed with a hardware-backed SSH key
+(YubiKey, `ED25519-SK`). Verifying doesn't need a YubiKey, only `git` 2.34+
+and OpenSSH 8.2+. This repo uses SHA-256 object IDs, so you need
+git 2.30 or newer to clone it at all.
 
+**Signing keys**
+
+| Key     | Fingerprint                                           |
+|---------|-------------------------------------------------------|
+| Primary | `SHA256:WZ8RsukLaYSwTNfyJARtl3iCkrG1NwssLQz9Ua2SFG0`  |
+| Backup  | `SHA256:TGdDUwtM+1BSnnavaCLOv9RsE2wc7WWqecGwh+Ki/fM`  |
+
+### 1. Check the keys against an independent source
+
+`docs/allowed_signers` ships inside this repo, so on its own it proves
+nothing: anyone who could tamper with the code could swap the keys too.
+Compare it with the signing keys GitHub holds for my account:
+
+```sh
+curl -s https://api.github.com/users/ModelSM9208/ssh_signing_keys \
+  | grep -o 'sk-ssh-ed25519@openssh.com [A-Za-z0-9+/=]*'
+awk '{print $3, $4}' docs/allowed_signers
 ```
+
+Both commands should print the same two keys. To compare fingerprints
+instead, run `awk '{print $3, $4}' docs/allowed_signers | ssh-keygen -lf -`
+and check the output against the table above.
+
+**If the keys don't match, stop here.**
+
+### 2. Point git at the signers file
+
+From the root of your clone:
+
+```sh
+git config gpg.ssh.allowedSignersFile "$PWD/docs/allowed_signers"
+```
+
+This only affects your clone of this repo, not your global git config.
+
+### 3. Verify the tag and the commits
+
+```sh
 git verify-tag v1.0
 git log --show-signature -1
 ```
 
-`git` needs an `allowed_signers` file containing the signing key for that to say `Good`. The key's fingerprint is published here and separately in the forum post linked from the release notes; compare the two before trusting either:
+### 4. What success looks like
 
 ```
-SHA256:<fill in: ssh-keygen -lf of your git-signing public key>
+Good "git" signature for 153126371+ModelSM9208@users.noreply.github.com with ED25519-SK key SHA256:WZ8RsukLaYSwTNfyJARtl3iCkrG1NwssLQz9Ua2SFG0
 ```
+
+Releases may also be signed with the backup key (`SHA256:TGdD…`), which is
+equally valid.
+
+If you see `No signature`, `Could not verify signature`, or a fingerprint
+not in the table above, **don't use these files.** Report it privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## Architecture and threat model
 
