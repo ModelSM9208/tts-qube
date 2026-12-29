@@ -1,0 +1,12 @@
+# never commit binaries you should fetch and verify yourself
+*.onnx
+*.bin
+*.whl
+wheelhouse/
+# local environments and archives
+venv/
+.venv/
+__pycache__/
+*.tar.gz
+*.sig
+*.sig.*

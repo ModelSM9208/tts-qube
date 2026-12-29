@@ -1,0 +1,20 @@
+# dom0: add these lines to /etc/qubes/policy.d/30-user.policy by hand.
+# Replace <writing-qube> with the qube you write in. First match wins:
+# keep the allow lines above the deny lines.
+# Keep a second dom0 terminal open while editing, and run qubes-policy-lint
+# before testing: a policy file that fails to parse breaks qrexec widely.
+
+# --- speech: only your writing qube may call the services ---------------
+user.Speak      *  <writing-qube>  tts      allow
+user.SpeakStop  *  <writing-qube>  tts      allow
+user.Speak      *  @anyvm          @anyvm   deny
+user.SpeakStop  *  @anyvm          @anyvm   deny
+
+# --- files into tts: only from your scanning stage (or your download qube) -
+qubes.Filecopy  *  quarantine      tts      ask
+qubes.Filecopy  *  @anyvm          tts      deny
+qubes.OpenInVM  *  @anyvm          tts      deny
+
+# --- archive: tts may send the tested kit to vault; nothing else may -----
+qubes.Filecopy  *  tts             vault    ask
+qubes.Filecopy  *  @anyvm          vault    deny

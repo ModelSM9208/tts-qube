@@ -1,0 +1,38 @@
+#!/bin/bash
+# user.SpeakStop: qrexec service (and helper for user.Speak).
+# Stops whatever user.Speak is doing in this qube: the controlling script,
+# the synthesis, and the playback.
+#
+# Ignores its input. Writes nothing to stdout (that would go back to the
+# caller). Always exits 0: "nothing was playing" is not an error.
+#
+# Matching is deliberately narrow, so an editor or pager that merely has
+# one of these files open is never killed:
+#   - user.Speak scripts: by exact process name (pgrep -x), not command line
+#   - synthesis: command line must START with "<venv python> -I <speak.py>"
+#   - playback: exact process name paplay (tts plays nothing else)
+#
+# Install in tts: /usr/local/etc/qubes-rpc/user.SpeakStop  (chmod +x)
+
+set -u
+exec 1>/dev/null </dev/null
+
+me=$(id -u)
+KOKORO="$HOME/.local/share/kokoro"
+PY="$KOKORO/venv/bin/python"
+SPEAK="$KOKORO/speak.py"
+
+# 1. Older user.Speak scripts first, so none of them can start a new player
+#    after we've cleaned up. Spare $PPID: when user.Speak calls us to cut off
+#    its predecessor, our parent is the NEW user.Speak and must survive.
+for pid in $(pgrep -u "$me" -x 'user.Speak'); do
+  [ "$pid" = "$PPID" ] && continue
+  kill -TERM "$pid" 2>/dev/null
+done
+
+# 2. Then their children: synthesis, then the player.
+pkill -TERM -u "$me" -f -- "^$PY -I $SPEAK" 2>/dev/null
+pkill -TERM -u "$me" -x paplay 2>/dev/null
+pkill -TERM -u "$me" -x pacat 2>/dev/null     # the warm-up stream
+
+exit 0

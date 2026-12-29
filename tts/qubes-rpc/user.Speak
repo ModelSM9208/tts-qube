@@ -1,0 +1,66 @@
+#!/bin/bash
+# user.Speak: qrexec service. Text on stdin -> Kokoro -> speakers, STREAMING:
+# speech starts after the first sentence is synthesized, and the rest is
+# synthesized ahead of playback (see speak.py --raw).
+#
+# One-way by construction: stdout is sent to /dev/null on the first line, so
+# nothing in this script can talk back to the caller. Diagnostics go to
+# stderr, which lands in this qube's journal (sudo journalctl -b).
+#
+# A new call cuts off the one already speaking.
+#
+# Install in tts: /usr/local/etc/qubes-rpc/user.Speak  (chmod +x)
+# Local test:     echo "Hello" | /usr/local/etc/qubes-rpc/user.Speak
+# Whole file:     qrexec-client-vm tts user.Speak < chapter.txt
+
+set -u
+exec 1>/dev/null
+
+KOKORO="$HOME/.local/share/kokoro"
+PY="$KOKORO/venv/bin/python"
+SPEAK="$KOKORO/speak.py"
+STOP="/usr/local/etc/qubes-rpc/user.SpeakStop"
+SINK="qubes-sink"
+RATE=24000             # must match speak.py's RATE
+WAKE_TRIES=20          # x 0.1 s
+
+log() { printf 'user.Speak[%s]: %s\n' "${QREXEC_REMOTE_DOMAIN:-local}" "$*" >&2; }
+
+trap 'exit 143' TERM INT
+
+# 1. Cut off anything already speaking. </dev/null so it can't eat our stdin.
+"$STOP" </dev/null
+
+# 2. A qrexec service isn't started inside the desktop session; make sure
+#    pacat/pactl can find the audio server.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+# 3. Safety net: if qubes-sink is suspended anyway (e.g. the WirePlumber
+#    override is missing), wake it with a sacrificial burst of silence so
+#    the wake-up eats that instead of the first word. With suspend disabled
+#    in tts this is skipped.
+sink_state() { pactl list sinks short 2>/dev/null | awk -v s="$SINK" '$2 == s { print $NF }'; }
+if [ "$(sink_state)" = "SUSPENDED" ]; then
+  head -c 14400 /dev/zero | pacat --format=s16le --rate="$RATE" --channels=1 2>/dev/null \
+    || log "warm-up stream failed"
+  state=""
+  for _ in $(seq 1 "$WAKE_TRIES"); do
+    state=$(sink_state)
+    [ -n "$state" ] && [ "$state" != "SUSPENDED" ] && break
+    sleep 0.1
+  done
+  [ "$state" = "SUSPENDED" ] && log "$SINK still suspended after warm-up; playing anyway"
+fi
+
+# 4. Stream: caller's text (our stdin, inherited) -> raw PCM -> player.
+"$PY" -I "$SPEAK" --raw \
+  | pacat --format=s16le --rate="$RATE" --channels=1 \
+          --client-name=user.Speak --stream-name=tts
+rcs=("${PIPESTATUS[@]}")
+speak_rc=${rcs[0]}
+play_rc=${rcs[1]}
+
+[ "$speak_rc" -eq 0 ] || log "speak.py exited $speak_rc"
+[ "$play_rc" -eq 0 ]  || log "pacat exited $play_rc (stopped, or audio error)"
+[ "$speak_rc" -ne 0 ] && exit "$speak_rc"
+exit "$play_rc"
