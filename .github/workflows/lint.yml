@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Consider pinning this to a full commit SHA instead of a tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         # SC2206 is excluded: tamper-test.sh expands a glob into an array on purpose.
         run: shellcheck -S warning -e SC2206 tts/qubes-rpc/user.Speak tts/qubes-rpc/user.SpeakStop tools/*.sh
