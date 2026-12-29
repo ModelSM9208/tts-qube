@@ -114,6 +114,8 @@ Four qubes share the work, and text only ever flows toward the speakers.
 | `<writing-qube>` | your choice | Where you write. Calls `user.Speak` with the text. |
 | `vault` | none | Stores the signed rebuild kit. Never executes it. |
 
+[my quarantine repo](https://github.com/ModelSM9208/quarantine-qube)
+
 **Data flow:** `downloader` → `quarantine` → `tts` for installation; `<writing-qube>` → `tts` over qrexec for speech; `tts` → `vault` once, for the archive.
 
 ![Text flows into the offline tts qube; only sound comes out](docs/architecture.png)
@@ -242,6 +244,7 @@ Copy the **files, not the folder**: 13 wheels, `requirements.in`, `requirements.
 qvm-copy-to-vm quarantine wheelhouse/*.whl requirements.in requirements.txt \
   kokoro-v1.0.fp16.onnx voices-v1.0.bin models.sha256
 ```
+[my quarantine repo](https://github.com/ModelSM9208/quarantine-qube)
 
 If you have a scanning stage, scan everything there before forwarding it to `tts`. If not, copy straight to `tts`. Either way the files arrive flat in `~/QubesIncoming/<source>/`.
 
